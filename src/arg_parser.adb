@@ -333,8 +333,47 @@ package body Arg_Parser is
    end Make_Parser;
 
    procedure Usage (The_Parser : Parser) is
+      Arg_Width   : constant Positive_Count := 30;
+      Usage_Width : constant Positive_Count := 79;
+
+      --  Write Description, which starts at column Arg_Width + 1,
+      --  wrapped at word boundaries so that its lines end by column
+      --  Usage_Width.  Each line after the first starts at column
+      --  Arg_Width + 1 too.  The blanks between two words on one line
+      --  are kept as they are in Description; a word longer than a line
+      --  is written whole.
+      procedure Put_Description (Description : String) is
+         Col   : Positive_Count := Arg_Width;  -- The last column written.
+         I     : Natural        := Description'First;
+         Start : Natural;
+         Gap   : Ada.Text_IO.Count;
+      begin
+         while I <= Description'Last loop
+            Gap := 0;
+            while I <= Description'Last and then Description (I) = ' ' loop
+               Gap := Gap + 1;
+               I   := I + 1;
+            end loop;
+            Start := I;
+            while I <= Description'Last and then Description (I) /= ' ' loop
+               I := I + 1;
+            end loop;
+            if I > Start then
+               if Col = Arg_Width then
+                  Gap := 0;
+               elsif Col + Gap + Ada.Text_IO.Count (I - Start) > Usage_Width then
+                  UNew_Line;
+                  USet_Col (Arg_Width + 1);
+                  Col := Arg_Width;
+                  Gap := 0;
+               end if;
+               UPut ((1 .. Natural (Gap) => ' ') & Description (Start .. I - 1));
+               Col := Col + Gap + Ada.Text_IO.Count (I - Start);
+            end if;
+         end loop;
+      end Put_Description;
+
       procedure Format_Option (The_Option : Option) is
-         Arg_Width       : constant Positive_Count := 30;
          Both_Names      : Boolean := The_Option.Short_Name /= ASCII.NUL and The_Option.Long_Name /= Null_Unbounded_String;
          Short_Name      : String                  :=
            (if The_Option.Short_Name = ASCII.NUL then ""
@@ -349,10 +388,9 @@ package body Arg_Parser is
          if The_Option.Description /= Null_Unbounded_String then
             if Break_Line then
                UNew_Line;  -- Leave at least one space.
-            else
-               USet_Col (Arg_Width + 1);
             end if;
-            UPut (To_String (The_Option.Description));
+            USet_Col (Arg_Width + 1);
+            Put_Description (To_String (The_Option.Description));
          end if;
          UNew_Line;
       end Format_Option;
