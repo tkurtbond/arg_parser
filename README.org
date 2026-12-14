@@ -54,7 +54,14 @@ the commands as necessary.
 
 The typical usage message for a program is generated automatically
 from the arrays of options and commands: each option's names, then its
-description from column 31, wrapped at its blanks to end by column 79.
+description from column 31, wrapped at its blanks to fit the terminal.
+Its lines end one column short of the width the environment variable
+~COLUMNS~ gives, or else of the terminal the usage goes to, held
+between columns 50 and 100, and by column 79 when neither is known (a
+file or a pipe).  ~Set_Width~ sets the width instead.  The terminal's
+width comes from a small part written in C, ~src/arg_parser_host.c~
+(~ioctl~ on Unix, the console on MS Windows), which the library
+contains, so a program that uses it needs nothing more.
 
 It was inspired by a [[https://git.sr.ht/~jemarch/godcc/tree/master/item/src/argp.a68][command line parser written in Algol 68]], as well
 as the [[https://ocaml.org/manual/5.4/api/type_Arg.html][OCaml Arg]] module and the [[https://wiki.call-cc.org/eggref/5/args#args][Chicken Scheme Args]] module.

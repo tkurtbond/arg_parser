@@ -3,6 +3,8 @@ with Ada.Strings;              use Ada.Strings;
 with Ada.Strings.Fixed;        use Ada.Strings.Fixed;
 with Ada.Command_Line;         use Ada.Command_Line;
 with Ada.Exceptions;           use Ada.Exceptions;
+with Ada.Environment_Variables;
+with Interfaces.C;
 
 package body Arg_Parser is
 
@@ -12,6 +14,40 @@ package body Arg_Parser is
    renames To_Unbounded_String;
 
    Out_File : File_Access := Standard_Output;
+
+   --  The usage's width: see Usage in the spec.
+   Min_Width     : constant := 50;   --  Room for 20 columns of description.
+   Max_Width     : constant := 100;
+   Default_Width : constant := 79;
+   Width_Set     : Natural  := 0;   --  The width Set_Width set, or 0.
+
+   procedure Set_Width (Width : Natural) is
+   begin
+      Width_Set := (if Width = 0 then 0 else Natural'Max (Width, Min_Width));
+   end Set_Width;
+
+   --  The width of the terminal: COLUMNS, if it is set to a positive
+   --  number, or else the width of the terminal on file descriptor Fd;
+   --  0 if neither says.
+   function Terminal_Columns (Fd : Interfaces.C.int) return Natural is
+      function Host_Columns (Fd : Interfaces.C.int) return Interfaces.C.int
+        with Import, Convention => C, External_Name => "arg_parser_host_columns";
+      Columns : Natural := 0;
+   begin
+      if Ada.Environment_Variables.Exists ("COLUMNS") then
+         declare
+            Value : constant String := Ada.Environment_Variables.Value ("COLUMNS");
+         begin
+            if Value'Length in 1 .. 4 and then (for all C of Value => C in '0' .. '9') then
+               Columns := Natural'Value (Value);
+            end if;
+         end;
+      end if;
+      if Columns = 0 then
+         Columns := Natural (Host_Columns (Fd));
+      end if;
+      return Columns;
+   end Terminal_Columns;
 
    procedure Error_Seen is
    begin
@@ -332,9 +368,24 @@ package body Arg_Parser is
       return (+Description, Handler, Options, Commands);
    end Make_Parser;
 
+   --  The column the usage's lines end by, for the file it goes to.
+   function Find_Width return Positive_Count is
+      Columns : Natural;
+   begin
+      if Width_Set > 0 then
+         return Positive_Count (Width_Set);
+      end if;
+      Columns := Terminal_Columns (if Out_File = Standard_Error then 2 else 1);
+      if Columns = 0 then
+         return Default_Width;
+      else
+         return Positive_Count (Integer'Min (Integer'Max (Columns - 1, Min_Width), Max_Width));
+      end if;
+   end Find_Width;
+
    procedure Usage (The_Parser : Parser) is
       Arg_Width   : constant Positive_Count := 30;
-      Usage_Width : constant Positive_Count := 79;
+      Usage_Width : constant Positive_Count := Find_Width;
 
       --  Write Description, which starts at column Arg_Width + 1,
       --  wrapped at word boundaries so that its lines end by column

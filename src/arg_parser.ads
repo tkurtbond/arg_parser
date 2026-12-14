@@ -154,8 +154,15 @@ package Arg_Parser is
       Options     : Option_Array_Access;
       Commands    : not null Command_Array_Access) return Parser;
 
-   --  Print a help message.
+   --  Print a help message.  Its lines end one column short of the
+   --  width the environment variable COLUMNS gives, or else of the
+   --  terminal the usage goes to, held between columns 50 and 100, and
+   --  by column 79 when neither is known (a file or a pipe).
    procedure Usage (The_Parser : Parser);
+
+   --  End the usage's lines by column Width (at least 50) in place of
+   --  the width found as Usage says; 0 goes back to finding it.
+   procedure Set_Width (Width : Natural);
 
    --  Parse command line arguments.
    procedure Parse_Arguments (The_Parser : Parser; Start_With : Positive := 1);
